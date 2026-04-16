@@ -13,3 +13,10 @@ wheels/
 # Logs
 logs/
 .vscode
+
+# Runtime/cache data (may contain private metadata)
+data/*
+!data/.placeholder
+!data/cache/
+data/cache/*
+!data/cache/.placeholder

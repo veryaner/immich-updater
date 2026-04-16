@@ -33,6 +33,13 @@ A Flask-based web application for managing Immich asset metadata. This tool help
    - Edit patterns directly in the web UI
    - Patterns support inline format hints: `regex::fmt=%Y%m%d`
 
+6. **Folder Upload Enhancements**
+  - Background folder watcher (optional) keeps track of new/changed files and queues them automatically
+  - JSON-backed cache remembers processed files to avoid hashing and re-uploading unchanged media (stored under `data/cache/` per folder)
+  - Paginated validation/upload lets you work through large folders in configurable batches
+  - Force reprocess toggle to intentionally ignore the cache when you need to re-run a folder
+  - Delete the corresponding file in `data/cache/` if you want to start fresh
+
 ## Setup
 
 ### Prerequisites
@@ -60,6 +67,11 @@ A Flask-based web application for managing Immich asset metadata. This tool help
    pip install -r requirements.txt
    ```
 
+   Optional (for real-time folder monitoring):
+   ```bash
+   pip install watchdog
+   ```
+
 5. **Configure environment variables:**
    ```bash
    cp env.example .env
@@ -68,6 +80,8 @@ A Flask-based web application for managing Immich asset metadata. This tool help
 
 ## Running the Application
 
+### Option 1: Direct Python
+
 ```bash
 python app.py
 ```
@@ -75,6 +89,41 @@ python app.py
 The application will start on `http://localhost:5000` (or the port specified in `PORT` environment variable).
 
 Open your browser and navigate to `http://localhost:5000` to access the web interface.
+
+### Option 2: Docker Compose
+
+1. **Create your `.env` file** (copy from `env.example` and configure):
+   ```bash
+   cp env.example .env
+   ```
+   Edit `.env` with your Immich URL and API key. When Immich runs in Docker, use the service name as host (e.g. `http://immich-server:2283`).
+
+2. **Build and run:**
+   ```bash
+   docker compose up -d
+   ```
+
+3. **Access the web UI** at `http://localhost:5000`.
+
+4. **Optional – connect to an existing Immich stack:** Add this to your `docker-compose.yml` to use the same network as Immich:
+   ```yaml
+   services:
+     immich-updater:
+       # ... existing config ...
+       networks:
+         - immich_default  # or your Immich network name
+   networks:
+     immich_default:
+       external: true
+   ```
+
+5. **Optional – upload from a folder:** Mount your photos folder and set `UPLOAD_FOLDER_PATH` in `.env`:
+   ```yaml
+   volumes:
+     - immich-updater-data:/app/data
+     - /path/to/your/photos:/upload:ro
+   ```
+   Then set `UPLOAD_FOLDER_PATH=/upload` in your `.env`.
 
 ## Environment Variables
 
@@ -138,6 +187,26 @@ All configuration is done through the `.env` file. Here's a complete reference:
 - **Default**: Not set (Flask will generate a temporary one)
 - **Example**: `FLASK_SECRET_KEY=your-secret-key-here`
 - **Note**: For production, use a strong random secret key
+
+#### `UPLOAD_BULK_CHECK_CHUNK_SIZE`
+- **Description**: Number of files to send per request to Immich's bulk-upload-check endpoint
+- **Default**: `50`
+- **Usage**: Increase if you need faster duplicate detection for large batches, decrease if your Immich server struggles with large payloads
+
+#### `UPLOAD_PAGE_SIZE`
+- **Description**: Number of files processed per page during validation/upload
+- **Default**: `50`
+- **Usage**: Lower values give quicker feedback for very large folders, higher values reduce the number of pages you need to step through
+
+#### `ENABLE_FOLDER_WATCH`
+- **Description**: Enable/disable the filesystem watcher that marks new or modified files automatically (requires the `watchdog` package)
+- **Default**: `1` (enabled)
+- **Usage**: Set to `0` if you cannot install watchdog or prefer periodic full scans
+
+#### `UPLOAD_INTERVAL_SECONDS`
+- **Description**: Interval for automatic background uploads; `0` disables the timer
+- **Default**: `0`
+- **Usage**: When enabled, the app processes queued folder changes in the background without opening the UI
 
 ### Example `.env` File
 
