@@ -1,0 +1,21 @@
+services:
+  immich-updater:
+    build: .
+    container_name: immich-updater
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    environment:
+      - PORT=5000
+    volumes:
+      # Persist cache and state
+      - immich-updater-data:/app/data
+      # Optional: mount a folder to upload from (uncomment and set path)
+      # - /path/to/your/photos:/upload:ro
+    # Optional: use host network if Immich runs on same host
+    # network_mode: host
+
+volumes:
+  immich-updater-data:
